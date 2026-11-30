@@ -377,7 +377,7 @@ input.live{color:var(--mute);font-style:italic}
       <div class="tog"><span><b>Lembrete de vencimento</b><small>Mostra no Início as contas que vencem em breve</small></span><button class="sw" type="button" role="switch" id="swRem" aria-label="Lembrete de vencimento"></button></div>
       <div class="tog"><span><b>Avisar com antecedência</b><small id="remDl">3 dias antes</small></span><span class="chips" id="remDays"></span></div>
       <div class="tog"><span><b>Sons e vibração</b><small>Ao lançar gastos, entradas, investimentos e nas conquistas</small></span><button class="sw" type="button" role="switch" id="swSnd" aria-label="Sons e vibração"></button></div>
-      <div class="tog"><span><b>Notificações do navegador</b><small id="notifS">Avisa as contas do dia quando você abre o app</small></span><button class="sw" type="button" role="switch" id="swNot" aria-label="Notificações do navegador"></button></div></div>
+      <div class="tog"><span><b>Notificações no celular</b><small id="notifS">Lembretes de contas, desafios e do seu controle, mesmo com o app fechado. No máximo 1 por dia, entre 9h e 21h.</small></span><button class="sw" type="button" role="switch" id="swNot" aria-label="Notificações no celular"></button></div></div>
     <div class="card"><h2>Precisa de ajuda?</h2><p class="sub" style="margin-bottom:14px">Fale com o suporte do Moneyzinho pelo WhatsApp.</p>
       <a class="btn" id="waBtn" href="https://wa.me/5514998047047?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20no%20Moneyzinho!" target="_blank" rel="noopener" style="background:#1fa855"></a>
       <p class="note" style="text-align:center">(14) 99804-7047</p></div>
@@ -626,7 +626,7 @@ async function init(){
   $$('#authTabs button').forEach(b=>b.onclick=()=>{authMode=b.dataset.m;paintAuth()});
   $('#aForgot').onclick=()=>{authMode='reset';paintAuth()};$('#aBack').onclick=()=>{authMode='in';paintAuth()};
   onSend($('#authF'),authSubmit);
-  $('#logout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}};
+  $('#logout').onclick=async()=>{await pushOff();try{await sb.auth.signOut()}catch(e){}};
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){recovering=true;authMode='newpass';showAuth();if(session&&(!USER||USER.id!==session.user.id))setTimeout(()=>startCloud(session.user),0);return}
     if(ev==='SIGNED_OUT'){USER=null;resetState();render();authMode='in';showAuth();return}
@@ -1212,7 +1212,7 @@ function renderBills(){
   $('#bills').innerHTML=B.length?B.map(b=>`<div class="bill"><span><b>${esc(b.n)}</b><small>Vence todo dia ${+b.day}${b.paid&&b.paid[CUR]?' · paga este mês':b.created&&b.created>CUR+'-'+pad(Math.min(+b.day,dim(CUR)))?' · começa no próximo mês':''}</small></span><span class="vv">${fmt(b.v)}</span><button class="xb" type="button" data-rmb="${esc(b.id)}" aria-label="Remover ${esc(b.n)}">${ic('trash-2',18)}</button></div>`).join('')+`<div class="bill" style="grid-template-columns:minmax(0,1fr) auto"><span class="sub">Total por mês</span><span class="vv">${fmt(tot)}</span></div>`:'<p class="sub">Cadastre aluguel, internet, luz, cartão… O app avisa antes de vencer, e com um toque em “Paguei” já lança o gasto.</p>';
 }
 function renderToggles(){
-  const c=S.config;$('#swRem').setAttribute('aria-checked',!!c.remind);$('#swSnd').setAttribute('aria-checked',c.sounds!==false);$('#swNot').setAttribute('aria-checked',!!c.notif);
+  const c=S.config;$('#swRem').setAttribute('aria-checked',!!c.remind);$('#swSnd').setAttribute('aria-checked',c.sounds!==false);$('#swNot').setAttribute('aria-checked',pushOn());
   $('#remDl').textContent=(+c.remindDays||3)+' dia'+((+c.remindDays||3)>1?'s':'')+' antes';
   $('#remDays').innerHTML=[1,3,5].map(n=>`<button class="chip" type="button" data-rd="${n}" aria-pressed="${(+c.remindDays||3)===n}">${n}</button>`).join('');
   const T={auto:['monitor','Automático'],light:['sun','Claro'],dark:['moon','Escuro']};
@@ -1235,14 +1235,39 @@ $('#swRem').onclick=()=>{S.config.remind=!S.config.remind;saveCfg();renderToggle
 $('#remDays').addEventListener('click',e=>{const b=e.target.closest('[data-rd]');if(!b)return;S.config.remindDays=+b.dataset.rd;saveCfg();renderToggles();render()});
 $('#theme').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.config.theme=b.dataset.t;applyTheme();saveCfg();renderToggles()});
 $('#swSnd').onclick=()=>{S.config.sounds=S.config.sounds===false;saveCfg();renderToggles();if(S.config.sounds)sfx('e')};
+const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const pushOn=()=>{try{return localStorage.getItem('mz-push')==='1'}catch(e){return false}};
+async function pushOff(){
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){if(sb&&USER)await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}}catch(e){}
+  try{localStorage.removeItem('mz-push')}catch(e){}
+}
 $('#swNot').onclick=async()=>{
-  if(S.config.notif){S.config.notif=false;saveCfg();renderToggles();return}
-  let ok=false;try{if('Notification' in window){const p=Notification.permission==='granted'?'granted':await Notification.requestPermission();ok=p==='granted'}}catch(e){}
-  if(!ok){$('#notifS').textContent='Este navegador não permitiu notificações aqui. Os lembretes continuam aparecendo no Início.';toast('Notificações não foram permitidas.');return}
-  S.config.notif=true;saveCfg();renderToggles();toast('Notificações ativadas.');notifyDue();
+  const btn=$('#swNot'),say=t=>{$('#notifS').textContent=t};
+  if(pushOn()){await pushOff();S.config.notif=false;saveCfg();renderToggles();toast('Notificações desligadas neste aparelho.');return}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+    say(isIOS()&&!isStandalone()?'No iPhone, primeiro instale o app (Compartilhar → Adicionar à Tela de Início), abra pelo ícone e ative aqui.':'Este navegador não aceita notificações. Use o app instalado: Chrome no Android ou o ícone da tela de início no iPhone.');
+    toast('Notificações não disponíveis aqui.');return}
+  if(!sb||!USER){toast('Entre na sua conta para ativar.');return}
+  let perm=Notification.permission;
+  if(perm!=='granted'){try{perm=await Notification.requestPermission()}catch(e){}}
+  if(perm!=='granted'){say('Permissão negada. Libere as notificações do Moneyzinho nas configurações do celular e tente de novo.');toast('Notificações não foram permitidas.');return}
+  btn.disabled=true;
+  try{
+    const{data,error}=await sb.functions.invoke('notify',{body:{action:'public'}});if(error||!data||!data.key)throw error||new Error('sem chave');
+    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(data.key)});
+    const j=sub.toJSON();
+    const r=await sb.from('push_subs').upsert({endpoint:j.endpoint,user_id:USER.id,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,200)},{onConflict:'endpoint'});if(r.error)throw r.error;
+    try{localStorage.setItem('mz-push','1')}catch(e){}
+    S.config.notif=true;saveCfg();renderToggles();toast('Notificações ativadas! Mandei uma de teste pra você.');
+    sb.functions.invoke('notify',{body:{action:'test'}}).catch(()=>{});
+  }catch(e){console.error(e);toast('Não consegui ativar agora. Tente de novo em instantes.')}
+  btn.disabled=false;
 };
 function notifyDue(){
-  if(!S.config.notif)return;try{if(!('Notification' in window)||Notification.permission!=='granted')return;
+  if(!S.config.notif||pushOn())return;try{if(!('Notification' in window)||Notification.permission!=='granted')return;
     const d=dueBills().filter(x=>x.left<=1);if(!d.length)return;
     new Notification('Contas vencendo',{body:d.map(({b,left})=>`${b.n} (${fmt(b.v)}) ${left<0?'atrasada':left===0?'vence hoje':'vence amanhã'}`).join(' · ')})}catch(e){}
 }
@@ -1445,7 +1470,7 @@ const NAV={inicio:['house','Início'],limites:['target','Limites'],desafios:['tr
 $$('.nav a').forEach(a=>{const[i,l]=NAV[a.dataset.v];a.innerHTML=ic(i,22)+l});
 
 setKind('g');route();render();init();
-const APP_VERSION='1.6';
+const APP_VERSION='1.7';
 if('serviceWorker' in navigator){
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
