@@ -11,7 +11,7 @@ create table if not exists public.docs (
 alter table public.docs enable row level security;
 
 -- cada pessoa só acessa os próprios dados
-create policy "ver os proprios dados" on public.docs for select using (auth.uid() = user_id);
-create policy "criar os proprios dados" on public.docs for insert with check (auth.uid() = user_id);
-create policy "alterar os proprios dados" on public.docs for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
-create policy "apagar os proprios dados" on public.docs for delete using (auth.uid() = user_id);
+create policy "ver os proprios dados" on public.docs for select to authenticated using ((select auth.uid()) = user_id);
+create policy "criar os proprios dados" on public.docs for insert with check ((select auth.uid()) = user_id);
+create policy "alterar os proprios dados" on public.docs for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "apagar os proprios dados" on public.docs for delete to authenticated using ((select auth.uid()) = user_id);

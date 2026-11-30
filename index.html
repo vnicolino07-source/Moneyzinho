@@ -502,8 +502,8 @@ function onSend(form,fn){
 const setStatus=t=>{$('#status').textContent=t};
 function loadCfg(v){v=JSON.parse(JSON.stringify(v||{}));S.config={...JSON.parse(JSON.stringify(DEF)),...v,budgets:{...(v.budgets||{})},bills:Array.isArray(v.bills)?v.bills:[],cats:Array.isArray(v.cats)?v.cats:[]};applyTheme()}
 /* ---------- conta e nuvem (Supabase) ---------- */
-const SUPA_URL='COLE_A_PROJECT_URL_AQUI';
-const SUPA_KEY='COLE_A_CHAVE_PUBLICA_AQUI';
+const SUPA_URL='https://jiwyapviqaiklxdajtpx.supabase.co';
+const SUPA_KEY='sb_publishable_1lKBWpQIy8-qcWUS44x7pg_nDoVLVh6';
 const CLOUD_ON=/^https:\/\//.test(SUPA_URL)&&SUPA_KEY.length>20;
 const APP_URL=location.origin+location.pathname;
 let sb=null,USER=null,recovering=/type=recovery/.test(location.hash);
