@@ -381,6 +381,7 @@ input.live{color:var(--mute);font-style:italic}
     <div class="card"><h2>Precisa de ajuda?</h2><p class="sub" style="margin-bottom:14px">Fale com o suporte do Moneyzinho pelo WhatsApp.</p>
       <a class="btn" id="waBtn" href="https://wa.me/5514998047047?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20no%20Moneyzinho!" target="_blank" rel="noopener" style="background:#1fa855"></a>
       <p class="note" style="text-align:center">(14) 99804-7047</p></div>
+    <p class="note" id="appVer" style="text-align:center;margin:4px 0 8px"></p>
     <div class="card"><h2>Aparência</h2><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="auto"></button><button type="button" data-t="light"></button><button type="button" data-t="dark"></button></div></div>
     <div class="card"><h2><span>Seus dados<span id="syncDot" data-ok="1"></span></span></h2><p class="sub" id="status" style="margin-bottom:14px">Carregando…</p>
       <div class="shbtns" style="margin-top:0"><button class="btn" id="bkDown" type="button">Baixar backup</button><button class="btn alt" id="bkUp" type="button">Restaurar backup</button><input type="file" id="bkFile" accept="application/json,.json" hidden><button class="btn alt" id="csv" type="button"></button><button class="btn dng" id="logout" type="button">Sair da conta</button></div>
@@ -1444,7 +1445,13 @@ const NAV={inicio:['house','Início'],limites:['target','Limites'],desafios:['tr
 $$('.nav a').forEach(a=>{const[i,l]=NAV[a.dataset.v];a.innerHTML=ic(i,22)+l});
 
 setKind('g');route();render();init();
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const APP_VERSION='1.6';
+if('serviceWorker' in navigator){
+  let reloaded=false;const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{}));
+}
+{const v=document.getElementById('appVer');if(v)v.textContent='Moneyzinho · versão '+APP_VERSION}
 }
 </script>
 </body></html>
