@@ -12,6 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="lib/supabase.js"></script>
 <script>try{const t=localStorage.getItem('pof-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 /* VOICE: app de banco amigável — calmo, claro, uma coisa por tela
@@ -32,6 +33,18 @@ svg{display:block;flex:none}
 @media(min-width:520px){.app{box-shadow:0 0 0 1px var(--line)}}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 0 14px;position:sticky;top:0;background:var(--app);z-index:4}
 .hd .l{display:flex;align-items:center;gap:8px;min-width:0}
+.auth{position:fixed;inset:0;z-index:40;background:var(--app);overflow:auto;display:grid;justify-items:center;align-content:start;padding:calc(36px + env(safe-area-inset-top)) 20px 40px}
+.authc{width:min(420px,100%);display:grid;gap:14px}
+.alogo{width:88px;height:88px;margin:0 auto;object-fit:contain}
+.abrand{text-align:center;font-weight:800;font-size:15px;color:var(--g);margin:-6px 0 4px}
+.authc h1{font-size:28px;font-weight:800;margin:0;text-align:center;letter-spacing:-.02em;line-height:1.15}
+#aSub{text-align:center}
+#authF{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}
+#authF input{background:var(--app)}
+.amsg{margin:0;font-size:14px;background:var(--gs);padding:10px 12px;border-radius:12px;line-height:1.45}.amsg.bad{background:var(--rs);color:var(--red)}
+.alink{color:var(--g);font-weight:700;font-size:14px;min-height:40px}
+body.noscroll{overflow:hidden}
+#syncDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--g);margin-left:6px;vertical-align:middle}#syncDot[data-ok="0"]{background:var(--amb)}
 .brandlogo{width:34px;height:34px;flex:none;object-fit:contain}
 body.home .hd h1{font-size:19px}body.home #prev,body.home #next{display:none!important}body.home .mp .pl{padding:0 14px}
 .hd h1{font-size:22px;font-weight:800;margin:0;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -357,8 +370,8 @@ input.live{color:var(--mute);font-style:italic}
       <div class="tog"><span><b>Avisar com antecedência</b><small id="remDl">3 dias antes</small></span><span class="chips" id="remDays"></span></div>
       <div class="tog"><span><b>Notificações do navegador</b><small id="notifS">Avisa as contas do dia quando você abre o app</small></span><button class="sw" type="button" role="switch" id="swNot" aria-label="Notificações do navegador"></button></div></div>
     <div class="card"><h2>Aparência</h2><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="auto"></button><button type="button" data-t="light"></button><button type="button" data-t="dark"></button></div></div>
-    <div class="card"><h2>Seus dados</h2><p class="sub" id="status" style="margin-bottom:14px">Carregando…</p>
-      <div class="shbtns" style="margin-top:0"><button class="btn" id="bkDown" type="button">Baixar backup</button><button class="btn alt" id="bkUp" type="button">Restaurar backup</button><input type="file" id="bkFile" accept="application/json,.json" hidden><button class="btn alt" id="csv" type="button"></button></div>
+    <div class="card"><h2><span>Seus dados<span id="syncDot" data-ok="1"></span></span></h2><p class="sub" id="status" style="margin-bottom:14px">Carregando…</p>
+      <div class="shbtns" style="margin-top:0"><button class="btn" id="bkDown" type="button">Baixar backup</button><button class="btn alt" id="bkUp" type="button">Restaurar backup</button><input type="file" id="bkFile" accept="application/json,.json" hidden><button class="btn alt" id="csv" type="button"></button><button class="btn dng" id="logout" type="button">Sair da conta</button></div>
       <p class="note">O backup é um arquivo com todos os seus lançamentos, limites, metas e conquistas. Guarde no Drive ou no WhatsApp pra não perder nada se trocar de celular.</p></div>
   </section>
 </div>
@@ -387,6 +400,21 @@ input.live{color:var(--mute);font-style:italic}
   <p class="sub" style="margin:18px 0 0;font-weight:700">Meses</p>
   <div class="pgrid" id="pMonths"></div>
 </div>
+<div class="auth" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="aTitle"><div class="authc">
+  <img src="icons/logo-128.png" alt="" class="alogo"><p class="abrand">Moneyzinho</p>
+  <h1 id="aTitle">Que bom te ver!</h1><p class="sub" id="aSub">Entre para ver seu dinheiro.</p>
+  <div class="seg" id="authTabs" role="group" aria-label="Entrar ou criar conta" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" data-m="in" aria-pressed="true">Entrar</button><button type="button" data-m="up" aria-pressed="false">Criar conta</button></div>
+  <form id="authF" novalidate>
+    <label id="aNameL" hidden><span>Como quer ser chamado</span><input id="aName" autocomplete="given-name" maxlength="40"></label>
+    <label id="aMailL"><span>E-mail</span><input id="aMail" type="email" autocomplete="email" inputmode="email" autocapitalize="off"></label>
+    <label id="aPassL"><span id="aPassT">Senha</span><input id="aPass" type="password" autocomplete="current-password"></label>
+    <p class="amsg" id="aMsg" hidden></p>
+    <button class="btn" id="aGo">Entrar</button>
+    <button type="button" class="alink" id="aForgot">Esqueci minha senha</button>
+    <button type="button" class="alink" id="aBack" hidden>Voltar para entrar</button>
+  </form>
+  <p class="note" style="text-align:center">Seus lançamentos ficam salvos na sua conta e aparecem em qualquer aparelho.</p>
+</div></div>
 <div class="cele" id="cele" role="dialog" aria-modal="true" aria-labelledby="celT"><div class="celc" id="celc"><div class="tro" id="celI"></div><h2 id="celT">PARABÉNS!</h2><p id="celM"></p><span class="pts" id="celP"></span><button class="btn" type="button" id="celB">Valeu!</button></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -453,6 +481,7 @@ function stats(r){
 
 /* ---------- dados ---------- */
 function persist(id,body){
+  if(S.mode==='cloud'){cloudSave(id);return}
   if(S.mode==='db'){pending[id]=(pending[id]||0)+1;const ref=S.col.doc(id);
     chain[id]=(chain[id]||Promise.resolve()).then(()=>ref.set(body))
       .catch(e=>{if(e&&e.code==='unavailable')return new Promise(r=>setTimeout(r,600+Math.random()*900)).then(()=>ref.set(body));throw e})
@@ -472,26 +501,125 @@ function onSend(form,fn){
 }
 const setStatus=t=>{$('#status').textContent=t};
 function loadCfg(v){v=JSON.parse(JSON.stringify(v||{}));S.config={...JSON.parse(JSON.stringify(DEF)),...v,budgets:{...(v.budgets||{})},bills:Array.isArray(v.bills)?v.bills:[],cats:Array.isArray(v.cats)?v.cats:[]};applyTheme()}
+/* ---------- conta e nuvem (Supabase) ---------- */
+const SUPA_URL='COLE_A_PROJECT_URL_AQUI';
+const SUPA_KEY='COLE_A_CHAVE_PUBLICA_AQUI';
+const CLOUD_ON=/^https:\/\//.test(SUPA_URL)&&SUPA_KEY.length>20;
+const APP_URL=location.origin+location.pathname;
+let sb=null,USER=null,recovering=/type=recovery/.test(location.hash);
+const dirty=new Set();
+try{JSON.parse(localStorage.getItem('mz-dirty')||'[]').forEach(x=>dirty.add(x))}catch(e){}
+const cacheKey=()=>'mz-cache-'+(USER?USER.id:'x');
+function saveCache(){try{localStorage.setItem(cacheKey(),JSON.stringify({months:S.months,config:S.config,chat:S.chat.filter(m=>!m.w),game:S.game}));localStorage.setItem('mz-dirty',JSON.stringify([...dirty]))}catch(e){}}
+function docBody(id){
+  if(id==='config'){const c=S.config;return{budgets:c.budgets||{},goal:+c.goal||0,small:+c.small||0,name:String(c.name||'').slice(0,40),income:+c.income||0,payday:+c.payday||0,bills:c.bills||[],remind:!!c.remind,remindDays:+c.remindDays||3,notif:!!c.notif,theme:c.theme||'auto',cats:c.cats||[],invGoal:invG()}}
+  if(id==='chat')return{msgs:S.chat.filter(m=>!m.w).slice(-40).map(m=>({r:m.r,t:m.t}))};
+  if(id==='game')return{ch:S.game.ch.slice(-60),seen:S.game.seen,pts:S.game.pts,init:true};
+  if(id.startsWith('m-')){const m=S.months[id.slice(2)]||{tx:[]};return{tx:m.tx||[],ai:m.ai||null}}
+  return null;
+}
+const allIds=()=>['config','chat','game',...Object.keys(S.months).map(k=>'m-'+k)];
+function setSync(ok){const el=$('#syncDot');if(el){el.dataset.ok=ok?'1':'0';el.title=ok?'Tudo salvo na sua conta':'Salvando quando a internet voltar'}}
+function cloudSave(id){
+  if(!USER)return;dirty.add(id);saveCache();
+  chain[id]=(chain[id]||Promise.resolve()).then(async()=>{
+    if(!dirty.has(id))return;const body=docBody(id);if(!body)return;
+    const{error}=await sb.from('docs').upsert({user_id:USER.id,id,data:body,updated_at:new Date().toISOString()});
+    if(error)throw error;dirty.delete(id);saveCache();if(!dirty.size)setSync(true);
+  }).catch(()=>{setSync(false)});
+}
+function flushDirty(){[...dirty].forEach(cloudSave)}
+addEventListener('online',flushDirty);
+function applyDoc(id,v){
+  if(id==='config')loadCfg(v);
+  else if(id==='chat'){if(!S.busy)S.chat=Array.isArray(v.msgs)?v.msgs:[]}
+  else if(id==='game')S.game={ch:Array.isArray(v.ch)?v.ch:[],seen:v.seen||{},pts:+v.pts||0,init:!!v.init};
+  else if(id.startsWith('m-'))S.months[id.slice(2)]={tx:Array.isArray(v.tx)?v.tx:[],ai:v.ai||null};
+}
+async function pullCloud(){
+  const{data,error}=await sb.from('docs').select('id,data').eq('user_id',USER.id);if(error)throw error;
+  for(const r of data||[])if(!dirty.has(r.id))applyDoc(r.id,JSON.parse(JSON.stringify(r.data||{})));
+  return(data||[]).length;
+}
+function resetState(){S.months={};S.chat=[];S.game={ch:[],seen:{},pts:0,init:false};loadCfg({});S.loaded=false}
+async function startCloud(user){
+  USER=user;S.mode='cloud';resetState();
+  try{const c=JSON.parse(localStorage.getItem(cacheKey())||'null');if(c){S.months=c.months||{};loadCfg(c.config||{});S.chat=c.chat||[];if(c.game)S.game=c.game}}catch(e){}
+  if(!recovering)hideAuth();route();render();setStatus('Sincronizando…');
+  try{
+    const n=await pullCloud();
+    if(!n){
+      let j=null;try{j=JSON.parse(localStorage.getItem('pof-v1')||'null')}catch(e){}
+      if(j&&j.months&&Object.values(j.months).some(m=>(m.tx||[]).length)){S.months=j.months;loadCfg(j.config||{});S.chat=j.chat||[];if(j.game)S.game=j.game;toast('Os lançamentos que estavam neste celular foram para a sua conta.')}
+      const nm=(user.user_metadata&&user.user_metadata.name)||'';if(nm&&!S.config.name)S.config.name=nm;
+      allIds().forEach(cloudSave);
+    }else flushDirty();
+    setSync(!dirty.size);
+  }catch(e){setSync(false)}
+  S.loaded=true;setStatus('Conectado como '+user.email+'. Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho.');
+  saveCache();render();notifyDue();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&USER&&S.mode==='cloud'&&!S.busy){flushDirty();pullCloud().then(()=>render()).catch(()=>{})}});
+
+/* tela de login */
+let authMode='in';
+function showAuth(mode){authMode=mode||authMode;$('#auth').hidden=false;document.body.classList.add('noscroll');paintAuth()}
+function hideAuth(){$('#auth').hidden=true;document.body.classList.remove('noscroll')}
+function paintAuth(msg,bad){
+  $$('#authTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===authMode));
+  $('#authTabs').hidden=authMode==='reset'||authMode==='newpass';
+  $('#aNameL').hidden=authMode!=='up';$('#aMailL').hidden=authMode==='newpass';$('#aPassL').hidden=authMode==='reset';
+  $('#aPass').setAttribute('autocomplete',authMode==='in'?'current-password':'new-password');
+  $('#aPassT').textContent=authMode==='newpass'?'Nova senha':'Senha';
+  $('#aGo').textContent={in:'Entrar',up:'Criar minha conta',reset:'Enviar link',newpass:'Salvar nova senha'}[authMode];
+  $('#aForgot').hidden=authMode!=='in';$('#aBack').hidden=authMode!=='reset';
+  $('#aTitle').textContent={in:'Que bom te ver!',up:'Crie sua conta',reset:'Recuperar senha',newpass:'Crie uma nova senha'}[authMode];
+  $('#aSub').textContent={in:'Entre para ver seu dinheiro.',up:'Leva menos de um minuto.',reset:'Enviamos um link para o seu e-mail.',newpass:'Escolha uma senha com pelo menos 6 caracteres.'}[authMode];
+  const m=$('#aMsg');m.hidden=!msg;m.textContent=msg||'';m.classList.toggle('bad',!!bad);
+}
+const ERR=e=>{const t=String(e&&e.message||e||'').toLowerCase();
+  if(t.includes('invalid login'))return'E-mail ou senha incorretos.';
+  if(t.includes('not confirmed'))return'Confirme seu e-mail pelo link que enviamos e depois entre.';
+  if(t.includes('already registered')||t.includes('already been registered'))return'Esse e-mail já tem conta. Toque em Entrar.';
+  if(t.includes('password')&&(t.includes('6')||t.includes('short')||t.includes('weak')))return'A senha precisa ter pelo menos 6 caracteres.';
+  if(t.includes('rate')||t.includes('too many'))return'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  if(t.includes('valid email')||t.includes('invalid email'))return'Confira o e-mail digitado.';
+  if(t.includes('fetch')||t.includes('network'))return'Sem conexão com a internet. Tente de novo.';
+  return'Não deu certo agora. Tente de novo.'};
+async function authSubmit(){
+  const email=$('#aMail').value.trim(),pass=$('#aPass').value,name=$('#aName').value.trim(),btn=$('#aGo');
+  if(authMode!=='newpass'&&!/^\S+@\S+\.\S+$/.test(email))return paintAuth('Digite um e-mail válido.',true);
+  if(authMode!=='reset'&&pass.length<6)return paintAuth('A senha precisa ter pelo menos 6 caracteres.',true);
+  if(authMode==='up'&&!name)return paintAuth('Como podemos te chamar?',true);
+  btn.disabled=true;
+  try{
+    if(authMode==='in'){const{error}=await sb.auth.signInWithPassword({email,password:pass});if(error)throw error}
+    else if(authMode==='up'){const{data,error}=await sb.auth.signUp({email,password:pass,options:{data:{name},emailRedirectTo:APP_URL}});if(error)throw error;
+      if(!data.session){authMode='in';paintAuth(`Conta criada! Enviamos um link de confirmação para ${email}. Abra o e-mail, toque no link e depois entre aqui.`)}}
+    else if(authMode==='reset'){const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});if(error)throw error;paintAuth('Pronto! Se esse e-mail tiver conta, chega um link em instantes. Confira também o spam.')}
+    else if(authMode==='newpass'){const{error}=await sb.auth.updateUser({password:pass});if(error)throw error;recovering=false;toast('Senha alterada.');hideAuth()}
+  }catch(e){paintAuth(ERR(e),true)}
+  btn.disabled=false;
+}
 async function init(){
-  let db=null,uid=null;
   {const ws=webSpeech();if(ws)setupDict(ws);}
-  try{if(window.claude&&typeof claude.use==='function'){claude.use('dictation').then(setupDict,()=>{});const u=await claude.use('user');db=await claude.use('db');uid=u?await u.id():null}}catch(e){}
-  if(db&&uid){S.mode='db';S.col=db.collection('data/users/'+uid);setStatus('Conectando…');
-    const timer=setTimeout(()=>setStatus('Seus dados ainda não carregaram. Confira a conexão.'),10000);
-    let first=true;
-    S.col.onSnapshot(snap=>{
-      if(!snap.metadata.fromCache){clearTimeout(timer);setStatus('Salvo na sua conta Claude. Só você vê esses dados, em qualquer aparelho.')}
-      for(const d of snap.docs){if(pending[d.id]>0)continue;let v;try{v=JSON.parse(JSON.stringify(d.data()||{}))}catch(e){v={}}
-        if(d.id==='config')loadCfg(v);
-        else if(d.id==='chat'){if(!S.busy)S.chat=Array.isArray(v.msgs)?v.msgs:[]}
-        else if(d.id==='game')S.game={ch:Array.isArray(v.ch)?v.ch:[],seen:v.seen||{},pts:+v.pts||0,init:!!v.init};
-        else if(d.id.startsWith('m-'))S.months[d.id.slice(2)]={tx:Array.isArray(v.tx)?v.tx:[],ai:v.ai||null}}
-      if(!snap.metadata.fromCache)S.loaded=true;
-      render();if(first&&!snap.metadata.fromCache){first=false;notifyDue()}
-    },()=>{clearTimeout(timer);setStatus('A conexão com seus dados caiu. Recarregue a página.')});
-  }else{S.mode='local';
+  if(!CLOUD_ON||!window.supabase){
+    S.mode='local';
     try{const j=JSON.parse(localStorage.getItem('pof-v1')||'null');if(j){S.months=j.months||{};loadCfg(j.config||{});S.chat=j.chat||[];if(j.game)S.game=j.game}}catch(e){}
-    S.loaded=true;setStatus('Seus dados ficam salvos só neste celular, sem login. Faça um backup de vez em quando.');try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}render();notifyDue()}
+    S.loaded=true;setStatus('Seus dados ficam salvos só neste celular, sem login. Faça um backup de vez em quando.');$('#logout').hidden=true;
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}render();notifyDue();return;
+  }
+  sb=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'mz-auth'}});
+  $$('#authTabs button').forEach(b=>b.onclick=()=>{authMode=b.dataset.m;paintAuth()});
+  $('#aForgot').onclick=()=>{authMode='reset';paintAuth()};$('#aBack').onclick=()=>{authMode='in';paintAuth()};
+  onSend($('#authF'),authSubmit);
+  $('#logout').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}};
+  sb.auth.onAuthStateChange((ev,session)=>{
+    if(ev==='PASSWORD_RECOVERY'){recovering=true;authMode='newpass';showAuth();if(session&&(!USER||USER.id!==session.user.id))setTimeout(()=>startCloud(session.user),0);return}
+    if(ev==='SIGNED_OUT'){USER=null;resetState();render();authMode='in';showAuth();return}
+    if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&session&&(!USER||USER.id!==session.user.id))setTimeout(()=>startCloud(session.user),0);
+    if(ev==='INITIAL_SESSION'&&!session)showAuth('in');
+  });
 }
 
 /* ---------- tema ---------- */
@@ -930,7 +1058,7 @@ $('#bkFile').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const j=JSON.parse(await f.text());if(!j||typeof j.months!=='object'||!j.config)throw 0;
     const n=Object.values(j.months).reduce((a,m)=>a+((m&&m.tx)||[]).length,0);
-    toast(`Backup com ${n} lançamentos. Restaurar substitui os dados atuais.`,'Restaurar',()=>{S.months=j.months;loadCfg(j.config);S.chat=Array.isArray(j.chat)?j.chat:[];if(j.game)S.game=j.game;persist('all',{});render();toast('Backup restaurado.')});
+    toast(`Backup com ${n} lançamentos. Restaurar substitui os dados atuais.`,'Restaurar',()=>{S.months=j.months;loadCfg(j.config);S.chat=Array.isArray(j.chat)?j.chat:[];if(j.game)S.game=j.game;(S.mode==='cloud'?allIds().forEach(cloudSave):persist('all',{}));render();toast('Backup restaurado.')});
   }catch(err){toast('Esse arquivo não é um backup do Moneyzinho.')}
 };
 
