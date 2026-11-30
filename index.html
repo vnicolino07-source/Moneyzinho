@@ -1388,7 +1388,12 @@ const CQ=[];let celOn=false;
 function celebrate(x){CQ.push(x);if(!celOn)nextCele()}
 /* ---------- sons ---------- */
 let AC=null;
-function ac(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function ac(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state!=='running')AC.resume();return AC}catch(e){return null}}
+// liga o áudio no primeiro toque (o iPhone só libera som dentro de um toque)
+function unlockAudio(){const a=ac();if(!a)return;try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(e){}
+  if(a.state==='running')['pointerdown','touchend','click','keydown'].forEach(ev=>document.removeEventListener(ev,unlockAudio,true))}
+['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC&&AC.state!=='running')['pointerdown','touchend','click'].forEach(ev=>document.addEventListener(ev,unlockAudio,true))});
 function tone(f,t0,d,type,g,f2){const a=ac();if(!a)return;const t=a.currentTime+t0,o=a.createOscillator(),v=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g||.15,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v);v.connect(a.destination);o.start(t);o.stop(t+d+.03)}
 function noise(t0,d,g,hp){const a=ac();if(!a)return;const t=a.currentTime+t0,n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=hp||3000;const v=a.createGain();v.gain.value=g||.12;s.connect(f);f.connect(v);v.connect(a.destination);s.start(t)}
 function coin(f,t0,d,g){[[1,1],[2.76,.5],[5.4,.28],[8.93,.12]].forEach(([r,w])=>tone(f*r,t0,d*(1.1-r*.06),'sine',(g||.12)*w))}
@@ -1470,7 +1475,7 @@ const NAV={inicio:['house','Início'],limites:['target','Limites'],desafios:['tr
 $$('.nav a').forEach(a=>{const[i,l]=NAV[a.dataset.v];a.innerHTML=ic(i,22)+l});
 
 setKind('g');route();render();init();
-const APP_VERSION='1.7';
+const APP_VERSION='1.8';
 if('serviceWorker' in navigator){
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
