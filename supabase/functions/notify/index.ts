@@ -124,8 +124,11 @@ async function run() {
   const now = spNow();
   if (now.hour < 9 || now.hour >= 21) return { skipped: "fora do horário", hour: now.hour };
   await keys();
-  const { data: subs } = await sb.from("push_subs").select("endpoint,user_id,p256dh,auth");
-  if (!subs?.length) return { users: 0 };
+  const { data: all } = await sb.from("push_subs").select("endpoint,user_id,p256dh,auth");
+  const { data: act } = await sb.rpc("active_user_ids");
+  const ok = new Set((act || []).map((r: any) => typeof r === "string" ? r : r.active_user_ids));
+  const subs = (all || []).filter((s) => ok.has(s.user_id));
+  if (!subs.length) return { users: 0 };
   const byUser = new Map<string, any[]>();
   for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) || []), s]);
   const ids = [...byUser.keys()];

@@ -43,6 +43,7 @@ svg{display:block;flex:none}
 #authF input{background:var(--app)}
 .amsg{margin:0;font-size:14px;background:var(--gs);padding:10px 12px;border-radius:12px;line-height:1.45}.amsg.bad{background:var(--rs);color:var(--red)}
 .alink{color:var(--g);font-weight:700;font-size:14px;min-height:40px}
+#pay{z-index:41}.payc{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px}.payc ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}.payc li{display:flex;gap:8px;align-items:center;font-weight:600}.payc li svg{color:var(--g)}.payp{text-align:center;font-weight:800;font-size:30px;margin:2px 0 0}.payp small{font-size:15px;color:var(--mute);font-weight:700}a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 body.noscroll{overflow:hidden}
 #syncDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--g);margin-left:6px;vertical-align:middle}#syncDot[data-ok="0"]{background:var(--amb)}
 .brandlogo{width:34px;height:34px;flex:none;object-fit:contain}
@@ -381,6 +382,7 @@ input.live{color:var(--mute);font-style:italic}
     <div class="card"><h2>Precisa de ajuda?</h2><p class="sub" style="margin-bottom:14px">Fale com o suporte do Moneyzinho pelo WhatsApp.</p>
       <a class="btn" id="waBtn" href="https://wa.me/5514998047047?text=Ol%C3%A1%2C%20preciso%20de%20ajuda%20no%20Moneyzinho!" target="_blank" rel="noopener" style="background:#1fa855"></a>
       <p class="note" style="text-align:center">(14) 99804-7047</p></div>
+    <p class="note" id="subInfo" style="text-align:center;margin:4px 0 0" hidden></p>
     <p class="note" id="appVer" style="text-align:center;margin:4px 0 8px"></p>
     <div class="card"><h2>Aparência</h2><div class="seg" id="theme" role="group" aria-label="Tema"><button type="button" data-t="auto"></button><button type="button" data-t="light"></button><button type="button" data-t="dark"></button></div></div>
     <div class="card"><h2><span>Seus dados<span id="syncDot" data-ok="1"></span></span></h2><p class="sub" id="status" style="margin-bottom:14px">Carregando…</p>
@@ -427,6 +429,19 @@ input.live{color:var(--mute);font-style:italic}
     <button type="button" class="alink" id="aBack" hidden>Voltar para entrar</button>
   </form>
   <p class="note" style="text-align:center">Seus lançamentos ficam salvos na sua conta e aparecem em qualquer aparelho.</p>
+</div></div>
+<div class="auth" id="pay" hidden role="dialog" aria-modal="true" aria-labelledby="pTitle"><div class="authc">
+  <img src="icons/logo-128.png" alt="" class="alogo"><p class="abrand">Moneyzinho</p>
+  <h1 id="pTitle">Ative seu Moneyzinho</h1><p class="sub" id="pSub" style="text-align:center">Sua conta ainda não tem uma assinatura ativa.</p>
+  <div class="payc">
+    <p class="payp">R$ 29<small>/mês</small></p>
+    <ul id="pList"></ul>
+    <a class="btn" id="pBuy" href="https://pay.cakto.com.br/923prmr_1464586" target="_blank" rel="noopener">Assinar o Moneyzinho</a>
+    <p class="amsg" id="pMsg"></p>
+    <button type="button" class="btn alt" id="pCheck">Já assinei, liberar meu acesso</button>
+    <button type="button" class="alink" id="pOut">Sair desta conta</button>
+  </div>
+  <p class="note" style="text-align:center">Dúvidas? Fale com o suporte pelo WhatsApp (14) 99804-7047.</p>
 </div></div>
 <div class="cele" id="cele" role="dialog" aria-modal="true" aria-labelledby="celT"><div class="celc" id="celc"><div class="tro" id="celI"></div><h2 id="celT">PARABÉNS!</h2><p id="celM"></p><span class="pts" id="celP"></span><button class="btn" type="button" id="celB">Valeu!</button></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -555,7 +570,36 @@ async function pullCloud(){
   return(data||[]).length;
 }
 function resetState(){S.months={};S.chat=[];S.game={ch:[],seen:{},pts:0,init:false};loadCfg({});S.loaded=false}
-async function startCloud(user){
+/* ---------- assinatura ---------- */
+const accKey=u=>'mz-acc:'+u.id;
+function accCache(u){try{return JSON.parse(localStorage.getItem(accKey(u))||'null')}catch(e){return null}}
+const accOk=a=>!!a&&(a.lifetime||(a.paid_until&&Date.parse(a.paid_until)>Date.now()));
+let ACC=null,accAt=0;
+async function checkAccess(user){
+  try{
+    const r=await Promise.race([sb.rpc('my_access'),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),8000))]);
+    if(r.error)throw r.error;
+    ACC=r.data||{};accAt=Date.now();try{localStorage.setItem(accKey(user),JSON.stringify(ACC))}catch(e){}
+  }catch(e){ACC=accCache(user);if(!ACC)return true}
+  paintSub();return accOk(ACC);
+}
+function paintSub(){const el=$('#subInfo');if(!el)return;if(!ACC){el.hidden=true;return}el.hidden=false;
+  el.textContent=ACC.lifetime?'Acesso vitalício ao Moneyzinho':accOk(ACC)?('Assinatura '+(ACC.status==='canceled'?'cancelada, acesso ':'ativa ')+'até '+new Date(ACC.paid_until).toLocaleDateString('pt-BR')):'Assinatura inativa'}
+function showPay(user,msg){
+  $('#pList').innerHTML=['Lance gastos falando ou escrevendo','Limites, metas e contas fixas','Relatório, nota de 0 a 100 e desafios','Seus dados em qualquer aparelho'].map(t=>`<li>${ic('check',18)}${esc(t)}</li>`).join('');
+  const was=ACC&&ACC.status;
+  $('#pSub').textContent=was==='canceled'||was==='late'||was==='refunded'||was==='paused'?'Sua assinatura terminou. Assine de novo para voltar a usar.':'Sua conta ainda não tem uma assinatura ativa.';
+  const m=$('#pMsg');m.classList.remove('bad');m.innerHTML=msg||`Assine usando o mesmo e-mail desta conta: <b>${esc(user.email)}</b>. Depois do pagamento, volte aqui e toque em “Já assinei”.`;
+  hideAuth();$('#pay').hidden=false;document.body.classList.add('noscroll');
+  $('#pCheck').onclick=async()=>{const b=$('#pCheck');b.disabled=true;b.textContent='Verificando…';
+    const ok=await checkAccess(user);b.disabled=false;b.textContent='Já assinei, liberar meu acesso';
+    if(ok){hidePay();toast('Assinatura ativa. Bem-vindo ao Moneyzinho!');startCloud(user,true)}
+    else{m.classList.add('bad');m.innerHTML=`Ainda não encontramos uma assinatura para <b>${esc(user.email)}</b>. Se acabou de pagar, espere 1 minuto e tente de novo. Se pagou com outro e-mail, chame o suporte.`}};
+  $('#pOut').onclick=async()=>{hidePay();try{await pushOff()}catch(e){}try{await sb.auth.signOut()}catch(e){}};
+}
+function hidePay(){$('#pay').hidden=true;document.body.classList.remove('noscroll')}
+async function startCloud(user,checked){
+  if(!checked&&!(await checkAccess(user))){USER=null;resetState();render();showPay(user);return}
   USER=user;S.mode='cloud';resetState();
   try{const c=JSON.parse(localStorage.getItem(cacheKey())||'null');if(c){S.months=c.months||{};loadCfg(c.config||{});S.chat=c.chat||[];if(c.game)S.game=c.game}}catch(e){}
   if(!recovering)hideAuth();route();render();setStatus('Sincronizando…');
@@ -572,7 +616,8 @@ async function startCloud(user){
   S.loaded=true;setStatus('Conectado como '+user.email+'. Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho.');
   saveCache();render();notifyDue();
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&USER&&S.mode==='cloud'&&!S.busy){flushDirty();pullCloud().then(()=>render()).catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&USER&&S.mode==='cloud'&&Date.now()-accAt>6*3600e3){const u=USER;checkAccess(u).then(ok=>{if(!ok&&USER&&USER.id===u.id){USER=null;resetState();render();showPay(u)}})}
+  if(document.visibilityState==='visible'&&USER&&S.mode==='cloud'&&!S.busy){flushDirty();pullCloud().then(()=>render()).catch(()=>{})}});
 
 /* tela de login */
 let authMode='in';
@@ -629,7 +674,7 @@ async function init(){
   $('#logout').onclick=async()=>{await pushOff();try{await sb.auth.signOut()}catch(e){}};
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){recovering=true;authMode='newpass';showAuth();if(session&&(!USER||USER.id!==session.user.id))setTimeout(()=>startCloud(session.user),0);return}
-    if(ev==='SIGNED_OUT'){USER=null;resetState();render();authMode='in';showAuth();return}
+    if(ev==='SIGNED_OUT'){USER=null;ACC=null;hidePay();resetState();render();authMode='in';showAuth();return}
     if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&session&&(!USER||USER.id!==session.user.id))setTimeout(()=>startCloud(session.user),0);
     if(ev==='INITIAL_SESSION'&&!session)showAuth('in');
   });
@@ -1475,7 +1520,7 @@ const NAV={inicio:['house','Início'],limites:['target','Limites'],desafios:['tr
 $$('.nav a').forEach(a=>{const[i,l]=NAV[a.dataset.v];a.innerHTML=ic(i,22)+l});
 
 setKind('g');route();render();init();
-const APP_VERSION='1.8';
+const APP_VERSION='1.9';
 if('serviceWorker' in navigator){
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
