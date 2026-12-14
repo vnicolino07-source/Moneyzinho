@@ -1435,7 +1435,11 @@ function celebrate(x){CQ.push(x);if(!celOn)nextCele()}
 let AC=null;
 function ac(){try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state!=='running')AC.resume();return AC}catch(e){return null}}
 // liga o áudio no primeiro toque (o iPhone só libera som dentro de um toque)
-function unlockAudio(){const a=ac();if(!a)return;try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(e){}
+const SND={g:'gasto',e:'entrada',i:'investimento',win:'conquista'},BUF={};let sndLoad=false;
+function loadSnd(){const a=ac();if(!a||sndLoad)return;sndLoad=true;
+  for(const k in SND)fetch('sounds/'+SND[k]+'.mp3').then(r=>r.arrayBuffer()).then(b=>new Promise((ok,no)=>a.decodeAudioData(b,ok,no))).then(x=>{BUF[k]=x}).catch(()=>{})}
+function playBuf(k){const a=ac(),b=BUF[k];if(!a||!b)return false;try{const s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0);return true}catch(e){return false}}
+function unlockAudio(){const a=ac();if(!a)return;loadSnd();try{const b=a.createBuffer(1,1,22050),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start(0)}catch(e){}
   if(a.state==='running')['pointerdown','touchend','click','keydown'].forEach(ev=>document.removeEventListener(ev,unlockAudio,true))}
 ['pointerdown','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,unlockAudio,true));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&AC&&AC.state!=='running')['pointerdown','touchend','click'].forEach(ev=>document.addEventListener(ev,unlockAudio,true))});
@@ -1445,7 +1449,8 @@ function coin(f,t0,d,g){[[1,1],[2.76,.5],[5.4,.28],[8.93,.12]].forEach(([r,w])=>
 function sfx(k){
   if(S.config.sounds===false)return;
   try{
-    if(k==='g'){coin(1650,0,.32,.13);noise(0,.02,.05);coin(1480,.11,.22,.08);coin(1400,.19,.14,.05)}
+    if(playBuf(k)){}
+    else if(k==='g'){coin(1650,0,.32,.13);noise(0,.02,.05);coin(1480,.11,.22,.08);coin(1400,.19,.14,.05)}
     else if(k==='e'){noise(0,.035,.1,1500);tone(140,0,.07,'square',.05);coin(2350,.07,.55,.11);coin(2960,.12,.7,.1);tone(4700,.12,.35,'sine',.025)}
     else if(k==='i'){[1250,1480,1760].forEach((f,i)=>{coin(f,i*.085,.24,.1);noise(i*.085,.015,.04)});tone(2637,.27,.45,'sine',.05);tone(3520,.33,.4,'sine',.03)}
     else if(k==='win'){[523,659,784,1047,0,1047,1319].forEach((f,i)=>f&&tone(f,i*.085,.28,'triangle',.13));[0,1,2,3].forEach(i=>coin(2100+i*260,.62+i*.07,.3,.05))}
@@ -1520,7 +1525,7 @@ const NAV={inicio:['house','Início'],limites:['target','Limites'],desafios:['tr
 $$('.nav a').forEach(a=>{const[i,l]=NAV[a.dataset.v];a.innerHTML=ic(i,22)+l});
 
 setKind('g');route();render();init();
-const APP_VERSION='1.9';
+const APP_VERSION='2.0';
 if('serviceWorker' in navigator){
   let reloaded=false;const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
